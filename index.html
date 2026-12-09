@@ -1,0 +1,845 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1318">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>:root{color-scheme:light}html{-webkit-text-size-adjust:100%}body{margin:0}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
+<title>Crypto Paper Bot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: one narrow column. Status and controls first, then the open trade, activity log, history, settings. */
+:root {
+  --bg: #f1f4f6;
+  --surface: #ffffff;
+  --fg: #13202b;
+  --muted: #566775;
+  --line: #d9e1e7;
+  --chip: #e5ecf1;
+  --accent: #245f9a;
+  --accent-fg: #ffffff;
+  --long: #0f7a65;
+  --long-bg: #dff3ee;
+  --short: #b8403a;
+  --short-bg: #f9e3e1;
+  --warn: #8a5f00;
+  --warn-bg: #fbf0d4;
+  --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1318; --surface: #151d24; --fg: #e6edf2; --muted: #93a3b0; --line: #26323c; --chip: #1f2a33;
+    --accent: #6fa8dc; --accent-fg: #0d1318; --long: #3cc2a5; --long-bg: #12302a; --short: #f0877d; --short-bg: #38201e;
+    --warn: #e0b050; --warn-bg: #352b12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1318; --surface: #151d24; --fg: #e6edf2; --muted: #93a3b0; --line: #26323c; --chip: #1f2a33;
+  --accent: #6fa8dc; --accent-fg: #0d1318; --long: #3cc2a5; --long-bg: #12302a; --short: #f0877d; --short-bg: #38201e;
+  --warn: #e0b050; --warn-bg: #352b12; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.45;
+  padding-block: 20px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+main { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+h1 { font-family: var(--font-display); font-size: 1.6rem; line-height: 1.1; margin: 0; letter-spacing: -0.01em; }
+.sub { color: var(--muted); margin: 6px 0 0; font-size: 0.9rem; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.sec { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; margin: 0; }
+label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; display: block; margin-bottom: 6px; }
+input[type=text], input[type=number], select {
+  width: 100%; min-height: 44px; font: inherit; font-size: 16px; color: var(--fg); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px;
+}
+input:focus-visible, button:focus-visible, summary:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.btn { min-height: 48px; border-radius: 8px; border: 0; background: var(--accent); color: var(--accent-fg); font: 600 1rem var(--font-body); cursor: pointer; width: 100%; }
+.btn.ghost { background: var(--chip); color: var(--fg); min-height: 44px; font-size: 0.9rem; }
+.btn.stop { background: var(--short); color: #fff; }
+.btn[disabled] { opacity: 0.6; cursor: progress; }
+.btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.eq { font: 700 2.1rem var(--font-display); line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.pill { font: 600 0.75rem var(--font-mono); padding: 6px 10px; border-radius: 6px; background: var(--chip); color: var(--muted); white-space: nowrap; }
+.pill.on { background: var(--long-bg); color: var(--long); }
+.pill.off { background: var(--short-bg); color: var(--short); }
+.pl { font: 500 0.85rem var(--font-mono); margin-top: 6px; }
+.pos { color: var(--long); } .neg { color: var(--short); }
+.state { margin: 0; font-size: 0.92rem; }
+.banner { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 10px 12px; font-size: 0.85rem; }
+.err { color: var(--short); font-size: 0.85rem; margin: 0; }
+.ladder { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.ladder li { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.ladder li:first-child { border-top: 0; }
+.ladder .tag { font: 600 0.75rem var(--font-mono); letter-spacing: 0.04em; }
+.ladder .p { font: 500 0.98rem var(--font-mono); }
+.ladder .d { font: 400 0.78rem var(--font-mono); color: var(--muted); text-align: right; }
+.ladder .t .tag { color: var(--long); }
+.ladder .entry { background: var(--long-bg); } .ladder .entry .tag { color: var(--long); }
+.ladder .stop { background: var(--short-bg); } .ladder .stop .tag { color: var(--short); }
+.ladder .now .tag, .ladder .now .p { color: var(--muted); }
+.log { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; font: 400 0.76rem/1.5 var(--font-mono); display: flex; flex-direction: column; gap: 4px; }
+.log li { color: var(--muted); overflow-wrap: anywhere; }
+.log li.k { color: var(--fg); }
+.tw { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font: 400 0.8rem var(--font-mono); font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 8px 8px; border-top: 1px solid var(--line); white-space: nowrap; }
+th { font: 600 0.68rem var(--font-body); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); border-top: 0; }
+details summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; font-size: 0.95rem; }
+.fields { display: flex; flex-direction: column; gap: 12px; padding-top: 4px; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 0.92rem; }
+.check input { width: 20px; height: 20px; }
+.cap { margin: 0; font-size: 0.8rem; color: var(--muted); }
+footer { color: var(--muted); font-size: 0.78rem; text-align: center; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+</head>
+<body>
+<main>
+  <div>
+    <h1>Crypto Paper Bot</h1>
+    <p class="sub">Trades pretend money once a day using your levels, stops and 100-path odds.</p>
+  </div>
+
+  <section class="card" aria-label="Status">
+    <div class="top">
+      <div>
+        <div class="eq" id="eq">$10.00</div>
+        <div class="pl" id="pl">+$0.00 since start</div>
+      </div>
+      <span class="pill" id="pill">STOPPED</span>
+    </div>
+    <p class="state" id="stateText">Tap Start to begin.</p>
+    <p class="cap" id="meta"></p>
+    <div class="btns">
+      <button class="btn" id="startBtn" type="button">Start</button>
+      <button class="btn ghost" id="checkBtn" type="button">Check now</button>
+    </div>
+    <div class="banner">Pretend money only. It runs while this page is open and your screen is on. If you close it, it replays the candles it missed when you reopen it.</div>
+    <p class="err" id="err" role="status"></p>
+  </section>
+
+  <section class="card" id="posCard" aria-label="Open trade" hidden>
+    <h2 class="sec">Current trade</h2>
+    <ol class="ladder" id="ladder"></ol>
+    <p class="cap" id="posMeta"></p>
+  </section>
+
+  <section class="card" aria-label="Activity">
+    <h2 class="sec">Activity</h2>
+    <ul class="log" id="log"></ul>
+  </section>
+
+  <section class="card" aria-label="Trade history">
+    <h2 class="sec">Closed trades</h2>
+    <div class="tw"><table id="trades"></table></div>
+    <p class="cap" id="tradesCap"></p>
+  </section>
+
+  <section class="card" aria-label="Simulation">
+    <h2 class="sec">Try it right now</h2>
+    <p class="cap">Runs the same bot over 45 days of made-up prices in a few seconds. It does not touch your account. Random prices show that the machinery works, not that it earns money.</p>
+    <button class="btn ghost" id="simBtn" type="button">Run 45-day simulation</button>
+    <p class="cap" id="simOut"></p>
+  </section>
+
+  <section class="card" aria-label="Settings">
+    <details>
+      <summary>Settings</summary>
+      <div class="fields">
+        <div><label for="symbols">Pairs</label><input id="symbols" type="text" autocapitalize="characters" autocomplete="off" spellcheck="false"></div>
+        <div class="row">
+          <div><label for="risk">Risk per trade %</label><input id="risk" type="number" inputmode="decimal" step="0.5" min="0.5"></div>
+          <div><label for="capital">Starting $ (on reset)</label><input id="capital" type="number" inputmode="decimal" min="1"></div>
+          <div><label for="minGrade">Minimum grade</label><select id="minGrade"><option value="A">A</option><option value="B">B</option><option value="C">C</option></select></div>
+          <div><label for="minRR">Minimum R:R</label><input id="minRR" type="number" inputmode="decimal" step="0.5" min="1"></div>
+          <div><label for="minEV">Min expected R</label><input id="minEV" type="number" inputmode="decimal" step="0.05"></div>
+          <div><label for="minFill">Min entry chance</label><input id="minFill" type="number" inputmode="decimal" step="0.05" min="0" max="1"></div>
+          <div><label for="scanHourUtc">Scan after (UTC hour)</label><input id="scanHourUtc" type="number" inputmode="numeric" min="0" max="23"></div>
+          <div><label for="maxHoldHours">Max hold (hours)</label><input id="maxHoldHours" type="number" inputmode="numeric" min="1"></div>
+        </div>
+        <label class="check"><input type="checkbox" id="noNew"> Pause new trades (an open trade is still managed)</label>
+        <button class="btn ghost" id="saveBtn" type="button">Save settings</button>
+        <button class="btn ghost" id="resetBtn" type="button">Reset paper account</button>
+      </div>
+    </details>
+  </section>
+
+  <footer>Paper trading only. Past price behaviour is not a promise. Not financial advice.</footer>
+</main>
+
+<script>
+// ==CORE START==
+const TFW = { "1m": 0.3, "5m": 0.4, "15m": 0.6, "30m": 0.7, "1h": 1.0, "2h": 1.1, "4h": 1.4, "6h": 1.5, "12h": 1.6, "1d": 2.0, "1w": 2.5 };
+const w = tf => (tf in TFW ? TFW[tf] : 1.0);
+
+function ema(vals, period) {
+  if (!vals.length) return [];
+  const k = 2 / (period + 1), out = [vals[0]];
+  for (let i = 1; i < vals.length; i++) out.push(vals[i] * k + out[i - 1] * (1 - k));
+  return out;
+}
+function rsi(closes, period = 14) {
+  if (closes.length <= period) return 50;
+  let g = 0, l = 0;
+  for (let i = 1; i <= period; i++) { const d = closes[i] - closes[i - 1]; g += Math.max(d, 0); l += Math.max(-d, 0); }
+  let ag = g / period, al = l / period;
+  for (let i = period + 1; i < closes.length; i++) {
+    const d = closes[i] - closes[i - 1];
+    ag = (ag * (period - 1) + Math.max(d, 0)) / period;
+    al = (al * (period - 1) + Math.max(-d, 0)) / period;
+  }
+  if (al === 0) return 100;
+  return 100 - 100 / (1 + ag / al);
+}
+function atr(c, period = 14) {
+  if (c.length < 2) return 0;
+  const trs = [];
+  for (let i = 1; i < c.length; i++) trs.push(Math.max(c[i].h - c[i].l, Math.abs(c[i].h - c[i - 1].c), Math.abs(c[i].l - c[i - 1].c)));
+  if (trs.length < period) return trs.reduce((a, b) => a + b, 0) / trs.length;
+  let a = trs.slice(0, period).reduce((x, y) => x + y, 0) / period;
+  for (let i = period; i < trs.length; i++) a = (a * (period - 1) + trs[i]) / period;
+  return a;
+}
+function swings(c, left = 5, right = 5) {
+  const highs = [], lows = [];
+  for (let i = left; i < c.length - right; i++) {
+    let mx = -Infinity, mn = Infinity;
+    for (let j = i - left; j <= i + right; j++) { if (c[j].h > mx) mx = c[j].h; if (c[j].l < mn) mn = c[j].l; }
+    if (c[i].h === mx) highs.push([i, c[i].h]);
+    if (c[i].l === mn) lows.push([i, c[i].l]);
+  }
+  return { highs, lows };
+}
+function cluster(pivots, tol) {
+  const zones = [];
+  [...pivots].sort((a, b) => a[1] - b[1]).forEach(([idx, p]) => {
+    const z = zones[zones.length - 1];
+    if (z && Math.abs(p - z.price) <= tol) {
+      z.price = (z.price * z.touches + p) / (z.touches + 1);
+      z.lo = Math.min(z.lo, p); z.hi = Math.max(z.hi, p);
+      z.touches += 1; z.lastIdx = Math.max(z.lastIdx, idx);
+    } else zones.push({ price: p, lo: p, hi: p, touches: 1, lastIdx: idx, kind: "" });
+  });
+  return zones;
+}
+function analyzeTF(tf, c) {
+  const closes = c.map(x => x.c), price = closes[closes.length - 1], a = atr(c);
+  const e20 = ema(closes, 20), e50 = ema(closes, 50);
+  const e200 = ema(closes, Math.min(200, Math.max(closes.length - 1, 2)));
+  const ema20 = e20[e20.length - 1], ema50 = e50[e50.length - 1], ema200 = e200[e200.length - 1];
+  const r = rsi(closes);
+  let score = 0;
+  score += ema20 > ema50 ? 0.35 : -0.35;
+  score += ema50 > ema200 ? 0.25 : -0.25;
+  score += price > ema50 ? 0.2 : -0.2;
+  if (e20.length > 10) {
+    const slope = (e20[e20.length - 1] - e20[e20.length - 10]) / Math.max(a, 1e-12) / 10;
+    score += Math.max(-0.2, Math.min(0.2, slope));
+  }
+  const trend = score > 0.35 ? "up" : score < -0.35 ? "down" : "range";
+  const { highs, lows } = swings(c);
+  const tol = Math.max(a * 0.8, price * 0.0015);
+  const all = cluster(highs, tol).concat(cluster(lows, tol));
+  const pts = [];
+  all.forEach(z => { for (let i = 0; i < z.touches; i++) pts.push([z.lastIdx, z.price]); });
+  const merged = cluster(pts, tol);
+  const supports = merged.filter(z => z.price < price - 0.2 * a).sort((x, y) => y.price - x.price);
+  const resistances = merged.filter(z => z.price > price + 0.2 * a).sort((x, y) => x.price - y.price);
+  supports.forEach(z => z.kind = "support"); resistances.forEach(z => z.kind = "resistance");
+  const look = c.slice(-20);
+  return { tf, price, atr: a, rsi: r, ema20, ema50, ema200, trend, score, supports, resistances,
+    recentLow: Math.min(...look.map(x => x.l)), recentHigh: Math.max(...look.map(x => x.h)) };
+}
+function nearestConfluence(price, side, v, aref) {
+  const emas = [["EMA20", v.ema20], ["EMA50", v.ema50]];
+  const zones = side === "LONG" ? v.supports : v.resistances;
+  let best = null;
+  zones.slice(0, 4).forEach(z => {
+    const conf = emas.filter(([, e]) => Math.abs(e - z.price) <= 0.6 * aref).map(([n]) => n);
+    const dist = Math.abs(price - z.price);
+    if (dist > 4.5 * aref) return;
+    const s = z.touches + 1.5 * conf.length - 0.15 * dist / aref;
+    if (!best || s > best.s) {
+      let note = `${z.kind} zone (${z.touches} touch${z.touches === 1 ? "" : "es"})`;
+      if (conf.length) note += " + " + conf.join("/");
+      best = { s, price: z.price, note, conf: z.touches + conf.length };
+    }
+  });
+  if (best) return [best.price, best.note, best.conf];
+  for (const [n, e] of emas) if ((side === "LONG" && e < price) || (side === "SHORT" && e > price)) return [e, `${n} pullback`, 1];
+  return [price, "market (no nearby level)", 0];
+}
+function buildPlan(symbol, views, account, riskPct, minRR, atrMult) {
+  const tfs = Object.keys(views).sort((a, b) => w(a) - w(b));
+  const price = views[tfs[0]].price;
+  const plan = { symbol, side: "NO TRADE", price, warnings: [], reasons: [], tfSummary: [], targets: [] };
+  plan.trigTf = tfs.length > 2 ? tfs[Math.floor(tfs.length / 2)] : tfs[0];
+  const wsum = tfs.reduce((s, t) => s + w(t), 0);
+  const bias = tfs.reduce((s, t) => s + views[t].score * w(t), 0) / wsum;
+  tfs.forEach(t => plan.tfSummary.push({ tf: t, trend: views[t].trend, score: views[t].score, rsi: views[t].rsi }));
+  plan.bias = bias;
+  if (Math.abs(bias) < 0.2) { plan.warnings.push(`Timeframes disagree or the market is ranging (bias ${bias >= 0 ? "+" : ""}${bias.toFixed(2)}). Wait for clarity.`); return plan; }
+  const side = bias > 0 ? "LONG" : "SHORT";
+  plan.side = side;
+  const trigTf = tfs.length > 2 ? tfs[Math.floor(tfs.length / 2)] : tfs[0];
+  const trig = views[trigTf], htf = views[tfs[tfs.length - 1]], aref = trig.atr;
+  let [entry, note, conf] = nearestConfluence(price, side, trig, aref);
+  if ((side === "LONG" && entry > price) || (side === "SHORT" && entry < price)) { entry = price; note = "market (level on wrong side of price)"; conf = 0; }
+  plan.entry = entry; plan.entryNote = `${note} on ${trigTf}`;
+  if (conf === 0) plan.warnings.push("No nearby support/resistance or EMA confluence for entry; setup quality reduced.");
+  if (side === "LONG" && trig.resistances.length && trig.resistances[0].price - price <= 3 * aref) plan.breakout = trig.resistances[0].price + 0.1 * aref;
+  else if (side === "SHORT" && trig.supports.length && price - trig.supports[0].price <= 3 * aref) plan.breakout = trig.supports[0].price - 0.1 * aref;
+  const buffer = atrMult * aref;
+  let stop, base;
+  if (side === "LONG") {
+    const cands = [Math.min(trig.recentLow, entry)];
+    const below = trig.supports.filter(z => z.price < entry - 0.1 * aref);
+    if (below.length) cands.push(below[0].lo);
+    const ok = cands.filter(b => b < entry);
+    base = ok.length ? Math.max(...ok) : entry - 1.5 * aref;
+    stop = base - buffer;
+    plan.stopNote = `below swing/zone ${fmt(base)} minus ${atrMult}×ATR(${trigTf})`;
+  } else {
+    const cands = [Math.max(trig.recentHigh, entry)];
+    const above = trig.resistances.filter(z => z.price > entry + 0.1 * aref);
+    if (above.length) cands.push(above[0].hi);
+    const ok = cands.filter(b => b > entry);
+    base = ok.length ? Math.min(...ok) : entry + 1.5 * aref;
+    stop = base + buffer;
+    plan.stopNote = `above swing/zone ${fmt(base)} plus ${atrMult}×ATR(${trigTf})`;
+  }
+  let dist = Math.abs(entry - stop);
+  if (dist < aref) { stop = side === "LONG" ? entry - aref : entry + aref; dist = aref; plan.stopNote += " (widened to 1×ATR minimum)"; }
+  if (dist > 4 * aref) plan.warnings.push(`Structural stop is ${(dist / aref).toFixed(1)}×ATR away; consider smaller size or skip.`);
+  plan.stop = stop; plan.riskPct = dist / entry * 100;
+  const opp = side === "LONG" ? trig.resistances.concat(htf.resistances) : trig.supports.concat(htf.supports);
+  const prices = [...new Set(opp.map(z => Number(z.price.toFixed(8))))].sort((a, b) => side === "LONG" ? a - b : b - a);
+  const tg = [];
+  for (const p of prices) {
+    const r = Math.abs(p - entry) / dist;
+    if (((side === "LONG" && p > entry) || (side === "SHORT" && p < entry)) && r >= 1.5) tg.push({ label: "zone", price: p, r });
+    if (tg.length === 3) break;
+  }
+  if (tg.length < 3) for (const m of [1.5, 2, 3]) {
+    const p = side === "LONG" ? entry + m * dist : entry - m * dist;
+    if (tg.every(t => Math.abs(p - t.price) > 0.3 * dist)) tg.push({ label: `${m}R`, price: p, r: m });
+    if (tg.length === 3) break;
+  }
+  plan.targets = tg.sort((a, b) => a.r - b.r).slice(0, 3);
+  const bestRR = plan.targets.length ? plan.targets[plan.targets.length - 1].r : 0;
+  let score = 0;
+  const agree = tfs.filter(t => Math.abs(views[t].score) > 0.1 && (views[t].score > 0) === (side === "LONG")).length;
+  score += Math.floor(30 * agree / tfs.length);
+  score += Math.floor(Math.min(20, Math.abs(bias) * 25));
+  score += Math.floor(Math.min(20, bestRR * 5));
+  score += Math.min(15, conf * 4);
+  const r = trig.rsi;
+  if (side === "LONG") {
+    score += r >= 35 && r <= 60 ? 15 : r < 35 ? 7 : 0;
+    if (r > 72) plan.warnings.push(`RSI ${r.toFixed(0)} is overbought on ${trigTf}; prefer waiting for the pullback.`);
+  } else {
+    score += r >= 40 && r <= 65 ? 15 : r > 65 ? 7 : 0;
+    if (r < 28) plan.warnings.push(`RSI ${r.toFixed(0)} is oversold on ${trigTf}; shorting here is late.`);
+  }
+  plan.score = Math.max(0, Math.min(100, score));
+  plan.grade = plan.score >= 75 ? "A" : plan.score >= 60 ? "B" : plan.score >= 45 ? "C" : "D";
+  plan.reasons = [`Weighted bias ${bias >= 0 ? "+" : ""}${bias.toFixed(2)} points ${side}`, `${agree} of ${tfs.length} timeframes agree`, `Entry: ${plan.entryNote}`];
+  if (bestRR < minRR) { plan.warnings.push(`Best target gives only ${bestRR.toFixed(1)}R (below your ${minRR}R minimum). Skip or wait for a better entry.`); plan.grade = "D"; }
+  const chase = Math.abs(price - entry) / aref;
+  if (chase > 1.5) plan.warnings.push(`Price is ${chase.toFixed(1)}×ATR from the limit entry. Use a resting limit order; do not chase.`);
+  plan.riskUsd = account * riskPct / 100;
+  plan.units = dist > 0 ? plan.riskUsd / dist : 0;
+  plan.sizeUsd = plan.units * entry;
+  return plan;
+}
+function fmt(p) {
+  if (p >= 1000) return p.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  if (p >= 1) return p.toFixed(4);
+  return p.toFixed(8).replace(/0+$/, "");
+}
+// synthetic data
+function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function synthetic(seed, n, start, drift, vol) {
+  const r = rng(seed), g = () => Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
+  let price = start; const out = [];
+  for (let i = 0; i < n; i++) {
+    const ret = drift + Math.sin(i / 240) * 0.00012 + g() * vol, o = price, c = Math.max(0.01, o * (1 + ret));
+    out.push({ t: i, o, h: Math.max(o, c) * (1 + Math.abs(g() * vol / 2)), l: Math.min(o, c) * (1 - Math.abs(g() * vol / 2)), c, v: 100 + r() * 900 });
+    price = c;
+  }
+  return out;
+}
+function resample(c, f) {
+  if (f <= 1) return c.slice();
+  const out = [], usable = c.length - c.length % f;
+  for (let i = c.length - usable; i < c.length; i += f) {
+    const g = c.slice(i, i + f);
+    out.push({ t: g[0].t, o: g[0].o, h: Math.max(...g.map(x => x.h)), l: Math.min(...g.map(x => x.l)), c: g[g.length - 1].c, v: g.reduce((s, x) => s + x.v, 0) });
+  }
+  return out;
+}
+const DEMO = [["BTCUSDT-SAMPLE", 11, 0.0001], ["ETHUSDT-SAMPLE", 7, 0.0001], ["SOLUSDT-SAMPLE", 3, -0.0001]];
+function demoData(tfs) {
+  const f = { "5m": 1, "15m": 3, "1h": 12, "4h": 48, "1d": 288 };
+  return DEMO.map(([name, seed, drift]) => {
+    const base = synthetic(seed, 60 * 288, 100, drift / 3, 0.001);
+    const data = {}; tfs.forEach(tf => data[tf] = resample(base, f[tf] || 1).slice(-500));
+    return [name, data];
+  });
+}
+function parseCSV(text) {
+  const lines = text.replace(/\r/g, "").split("\n").filter(l => l.trim());
+  if (!lines.length) return [];
+  const first = lines[0].split(",").map(s => s.trim().toLowerCase());
+  const hasHeader = isNaN(parseFloat(first[1]));
+  const idx = { t: 0, o: 1, h: 2, l: 3, c: 4, v: 5 };
+  if (hasHeader) first.forEach((n, i) => { if (n in idx) idx[n] = i; if (n === "open") idx.o = i; if (n === "high") idx.h = i; if (n === "low") idx.l = i; if (n === "close") idx.c = i; if (n === "volume") idx.v = i; if (n === "time" || n === "date") idx.t = i; });
+  return lines.slice(hasHeader ? 1 : 0).map((ln, i) => {
+    const p = ln.split(",");
+    return { t: i, o: parseFloat(p[idx.o]), h: parseFloat(p[idx.h]), l: parseFloat(p[idx.l]), c: parseFloat(p[idx.c]), v: parseFloat(p[idx.v]) || 0 };
+  }).filter(c => [c.o, c.h, c.l, c.c].every(Number.isFinite));
+}
+const TFMIN = { "1m": 1, "5m": 5, "15m": 15, "30m": 30, "1h": 60, "2h": 120, "4h": 240, "6h": 360, "12h": 720, "1d": 1440, "1w": 10080 };
+function durText(tf, bars) {
+  const m = (TFMIN[tf] || 60) * bars;
+  if (m < 120) return `${m} minutes`;
+  if (m < 2880) return `${Math.round(m / 60)} hours`;
+  return `${Math.round(m / 1440)} days`;
+}
+function kmeans1d(vals, k) {
+  const sorted = [...vals].sort((a, b) => a - b);
+  let cent = [0.125, 0.375, 0.625, 0.875].slice(0, k).map(q => sorted[Math.floor(q * (sorted.length - 1))]);
+  let assign = new Array(vals.length).fill(0);
+  for (let it = 0; it < 40; it++) {
+    let changed = false;
+    vals.forEach((v, i) => {
+      let b = 0;
+      for (let c = 1; c < cent.length; c++) if (Math.abs(v - cent[c]) < Math.abs(v - cent[b])) b = c;
+      if (assign[i] !== b) { assign[i] = b; changed = true; }
+    });
+    cent = cent.map((m, c) => { const mem = vals.filter((v, i) => assign[i] === c); return mem.length ? mem.reduce((a, b) => a + b, 0) / mem.length : m; });
+    if (!changed) break;
+  }
+  return { assign, cent };
+}
+// Resample real candle shapes (open-to-close, high, low) in blocks of 4 bars to build nPaths possible futures.
+function simulate(candles, plan, horizon, nPaths, seed) {
+  const shapes = candles.slice(-300).map(c => ({ c: c.c / c.o, h: c.h / c.o, l: c.l / c.o }))
+    .filter(s => s.c > 0 && s.l > 0 && isFinite(s.c) && isFinite(s.h) && isFinite(s.l));
+  if (shapes.length < 20) return null;
+  const logs = shapes.map(s => Math.log(s.c));
+  const mean = logs.reduce((a, b) => a + b, 0) / logs.length;
+  const sd = Math.sqrt(logs.reduce((a, b) => a + (b - mean) ** 2, 0) / logs.length);
+  const kk = Math.exp((plan.bias || 0) * 0.1 * sd - mean); // remove past drift, tilt slightly toward the timeframe bias
+  const rnd = rng(seed), last = candles[candles.length - 1].c, B = 4;
+  const closes = [], highs = [], lows = [];
+  for (let p = 0; p < nPaths; p++) {
+    const cl = [last], hi = [last], lo = [last]; let price = last;
+    while (cl.length <= horizon) {
+      const s0 = Math.floor(rnd() * (shapes.length - B + 1));
+      for (let j = 0; j < B && cl.length <= horizon; j++) {
+        const sh = shapes[s0 + j], cR = sh.c * kk;
+        hi.push(price * Math.max(sh.h * kk, cR, 1)); lo.push(price * Math.min(sh.l * kk, cR, 1));
+        price *= cR; cl.push(price);
+      }
+    }
+    closes.push(cl); highs.push(hi); lows.push(lo);
+  }
+  const finals = closes.map(c => c[horizon] / last - 1);
+  const fm = finals.reduce((a, b) => a + b, 0) / nPaths;
+  const sigma = Math.sqrt(finals.reduce((a, b) => a + (b - fm) ** 2, 0) / nPaths) || 1e-9;
+  const km = kmeans1d(finals, 4);
+  const scenarios = km.cent.map((m, ci) => {
+    const idx = []; finals.forEach((f, i) => { if (km.assign[i] === ci) idx.push(i); });
+    if (!idx.length) return null;
+    const mu = idx.reduce((a, i) => a + finals[i], 0) / idx.length;
+    let best = idx[0]; idx.forEach(i => { if (Math.abs(finals[i] - mu) < Math.abs(finals[best] - mu)) best = i; });
+    const z = mu / sigma;
+    return { share: idx.length / nPaths, mean: mu, path: best, z, name: z > 1 ? "Strong rally" : z > 0.25 ? "Mild rise" : z >= -0.25 ? "Sideways" : z >= -1 ? "Mild dip" : "Strong drop" };
+  }).filter(Boolean).sort((a, b) => b.share - a.share);
+  let outcomes = null;
+  if ((plan.side === "LONG" || plan.side === "SHORT") && plan.targets.length) {
+    const L = plan.side === "LONG", t1 = plan.targets[0].price;
+    let fills = 0, t1c = 0, stops = 0;
+    for (let p = 0; p < nPaths; p++) {
+      const hi = highs[p], lo = lows[p]; let fb = -1;
+      if (Math.abs(plan.entry - last) <= 1e-12 * last) fb = 0;
+      else for (let b = 1; b <= horizon; b++) if (L ? lo[b] <= plan.entry : hi[b] >= plan.entry) { fb = b; break; }
+      if (fb < 0) continue;
+      fills++;
+      for (let b = Math.max(fb, 1); b <= horizon; b++) {
+        const sh = L ? lo[b] <= plan.stop : hi[b] >= plan.stop, th = L ? hi[b] >= t1 : lo[b] <= t1;
+        if (sh) { stops++; break; }       // stop wins if both are touched in the same bar
+        if (th) { t1c++; break; }
+      }
+    }
+    outcomes = { fill: fills / nPaths, fills, t1: fills ? t1c / fills : 0, stop: fills ? stops / fills : 0 };
+  }
+  return { tf: plan.trigTf, horizon, nPaths, last, closes, hist: candles.slice(-60).map(c => c.c), scenarios, outcomes, sigma, dur: durText(plan.trigTf, horizon) };
+}
+function analyzeAll(name, data, account, risk, minrr, horizon, seed) {
+  const views = {};
+  Object.keys(data).forEach(tf => { if (data[tf].length >= 60) views[tf] = analyzeTF(tf, data[tf]); });
+  if (!Object.keys(views).length) return { symbol: name, error: "Not enough candles (need at least 60 per timeframe)." };
+  const plan = buildPlan(name, views, account, risk, minrr, 0.5);
+  const tfc = data[plan.trigTf];
+  if (tfc && tfc.length >= 60) plan.sim = simulate(tfc, plan, horizon || 48, 100, seed || 1);
+  return plan;
+}
+// ==CORE END==
+
+// ==BOT START==
+const GR = { A: 3, B: 2, C: 1, D: 0 };
+const TFMS = { "1m": 60000, "5m": 300000, "15m": 900000, "30m": 1800000, "1h": 3600000, "2h": 7200000, "4h": 14400000, "6h": 21600000, "12h": 43200000, "1d": 86400000 };
+const DEFAULTS = { symbols: ["BTCUSDT", "ETHUSDT", "SOLUSDT"], capital: 10, risk: 2, maxRisk: 5, minRR: 2, minGrade: "B", minEV: 0.05, minFill: 0.3,
+  tfs: ["15m", "1h", "4h", "1d"], monitorTf: "15m", scanEveryMin: 60, scanHourUtc: 0, maxHoldHours: 72, pendingHours: 12, fee: 0.001, slip: 0.0005, floor: 0.6 };
+const STEP = 1e-6;
+const flo = (x, s) => Math.floor(x / s + 1e-9) * s;
+const dayOf = ms => new Date(ms).toISOString().slice(0, 10);
+const stamp = ms => new Date(ms).toISOString().slice(0, 16).replace("T", " ");
+function newState(cfg) {
+  return { equity: cfg.capital, startEquity: cfg.capital, cash: cfg.capital, qty: 0, state: "IDLE", pos: null, lastTradeDay: "", lastScanMs: 0,
+    lastCheckMs: 0, halted: false, noNew: false, lastDayLogged: "", wins: 0, losses: 0, trades: [], log: [], running: false, lastPx: 0, lastStepMs: 0 };
+}
+function odds(candles, entry, stop, target, bias, horizon, n, seed) {
+  n = n || 100;
+  const shapes = candles.slice(-300).filter(c => c.o > 0 && c.c > 0 && c.l > 0).map(c => ({ c: c.c / c.o, h: c.h / c.o, l: c.l / c.o }));
+  if (shapes.length < 20) return null;
+  const logs = shapes.map(s => Math.log(s.c)), mean = logs.reduce((a, b) => a + b, 0) / logs.length;
+  const sd = Math.sqrt(logs.reduce((a, b) => a + (b - mean) ** 2, 0) / logs.length);
+  const kk = Math.exp(bias * 0.1 * sd - mean), last = candles[candles.length - 1].c, r = rng(seed || 1), B = 4;
+  let fills = 0, tw = 0, sw = 0;
+  for (let p = 0; p < n; p++) {
+    const hi = [last], lo = [last]; let price = last;
+    while (hi.length <= horizon) {
+      const s0 = Math.floor(r() * (shapes.length - B + 1));
+      for (let j = 0; j < B && hi.length <= horizon; j++) {
+        const sh = shapes[s0 + j], cR = sh.c * kk;
+        hi.push(price * Math.max(sh.h * kk, cR, 1)); lo.push(price * Math.min(sh.l * kk, cR, 1)); price *= cR;
+      }
+    }
+    let fb = Math.abs(entry - last) <= 1e-12 * last ? 0 : -1;
+    if (fb < 0) for (let b = 1; b <= horizon; b++) if (lo[b] <= entry) { fb = b; break; }
+    if (fb < 0) continue;
+    fills++;
+    for (let b = Math.max(fb, 1); b <= horizon; b++) {
+      if (lo[b] <= stop) { sw++; break; }
+      if (hi[b] >= target) { tw++; break; }
+    }
+  }
+  return { fill: fills / n, pTarget: fills ? tw / fills : 0, pStop: fills ? sw / fills : 0 };
+}
+
+class Bot {
+  constructor(cfg, feed, st, hooks) { this.cfg = cfg; this.feed = feed; this.st = st; this.h = hooks || {}; this.ms = TFMS[cfg.monitorTf]; }
+  log(msg) {
+    const line = `${stamp(this.feed.now())} ${msg}`, L = this.st.log;
+    L.push(line); if (L.length > 200) L.splice(0, L.length - 200);
+    if (this.h.onLog) this.h.onLog(line);
+  }
+  async step() {
+    const st = this.st, c = this.cfg, now = this.feed.now(), day = dayOf(now);
+    st.lastStepMs = now;
+    if (st.lastDayLogged !== day) {
+      st.lastDayLogged = day;
+      this.log(`new day. equity $${st.equity.toFixed(2)}, state ${st.state}, W/L ${st.wins}/${st.losses}`);
+    }
+    if (!st.halted && st.equity < c.floor * st.startEquity) {
+      st.halted = true;
+      this.log(`HALTED: equity $${st.equity.toFixed(2)} is below the floor ($${(c.floor * st.startEquity).toFixed(2)}). No new trades.`);
+    }
+    if (st.state !== "IDLE") await this.monitor(now);
+    else if (this.canScan(now, day)) { st.lastScanMs = now; await this.scan(now, day); }
+    if (this.h.onSave) this.h.onSave();
+  }
+  canScan(now, day) {
+    const st = this.st, c = this.cfg;
+    if (st.halted || st.noNew || day === st.lastTradeDay) return false;
+    if (new Date(now).getUTCHours() < c.scanHourUtc) return false;
+    return now - st.lastScanMs >= c.scanEveryMin * 60000;
+  }
+  async evaluate(symbol, equity) {
+    const c = this.cfg;
+    const data = {};
+    await Promise.all(c.tfs.map(async tf => { data[tf] = await this.feed.candles(symbol, tf, 500); }));
+    const views = {};
+    Object.keys(data).forEach(tf => { if (data[tf].length >= 60) views[tf] = analyzeTF(tf, data[tf]); });
+    if (!Object.keys(views).length) return [null, "not enough candles"];
+    const plan = buildPlan(symbol, views, equity, c.risk, c.minRR, 0.5);
+    if (plan.side !== "LONG") return [null, "no long setup (spot is long-only)"];
+    if (GR[plan.grade] < GR[c.minGrade]) return [null, `grade ${plan.grade} is below ${c.minGrade}`];
+    const tg = plan.targets.find(t => t.r >= c.minRR);
+    if (!tg) return [null, "no target with enough reward"];
+    const entry = plan.entry, stop = plan.stop, target = tg.price, R = tg.r, dist = entry - stop;
+    if (dist <= 0) return [null, "invalid stop"];
+    const tfs = Object.keys(views).sort((a, b) => w(a) - w(b)), trig = tfs.length > 2 ? tfs[Math.floor(tfs.length / 2)] : tfs[0];
+    const wsum = tfs.reduce((s, t) => s + w(t), 0), bias = tfs.reduce((s, t) => s + views[t].score * w(t), 0) / wsum;
+    const horizon = Math.max(6, Math.min(200, Math.floor((c.pendingHours + c.maxHoldHours) * 3600000 / TFMS[trig])));
+    const od = odds(data[trig], entry, stop, target, bias, horizon, 100, Math.floor(Math.random() * 2147483647));
+    if (!od) return [null, "not enough history for the simulation"];
+    const ev = od.pTarget * R - od.pStop - 2 * c.fee * entry / dist;
+    const why = `grade ${plan.grade}, fill ${Math.round(od.fill * 100)}%, target-first ${Math.round(od.pTarget * 100)}%, stop-first ${Math.round(od.pStop * 100)}%, EV ${ev >= 0 ? "+" : ""}${ev.toFixed(2)}R`;
+    if (od.fill < c.minFill) return [null, "entry rarely reached (" + why + ")"];
+    if (ev < c.minEV) return [null, "expected value too low (" + why + ")"];
+    return [{ symbol, entry, stop, target, R, ev, grade: plan.grade, score: plan.score, why }, why];
+  }
+  async scan(now, day) {
+    const equity = Math.min(this.st.equity, this.st.cash), cands = []; let failed = 0;
+    for (const s of this.cfg.symbols) {
+      try {
+        const [cand, why] = await this.evaluate(s, equity);
+        this.log(`${s}: ${cand ? "CANDIDATE - " : "skip - "}${why}`);
+        if (cand) cands.push(cand);
+      } catch (e) { failed++; this.log(`${s}: skipped (${e.message || e})`); }
+    }
+    if (failed === this.cfg.symbols.length) { this.st.lastScanMs = 0; throw new Error("could not load prices for any pair"); }
+    if (!cands.length) { this.log("no setup passed all filters; staying out"); return; }
+    cands.sort((a, b) => b.ev - a.ev || b.score - a.score);
+    this.placeTrade(cands[0], equity, now, day);
+  }
+  placeTrade(cand, equity, now, day) {
+    const c = this.cfg, st = this.st, sym = cand.symbol, entry = cand.entry, stop = cand.stop, dist = entry - stop;
+    let qty = flo(Math.min(equity * c.risk / 100 / dist, equity * 0.98 / (1 + c.fee) / entry), STEP);
+    const minQty = Math.max(STEP, flo(5 * 1.05 / entry, STEP) + STEP);
+    if (qty < minQty) qty = minQty;
+    const riskPct = qty * dist / equity * 100;
+    if (qty * entry * (1 + c.fee) > st.cash || qty * entry > equity * 0.98 || riskPct > c.maxRisk) {
+      this.log(`${sym}: skipped, the $5 exchange minimum would need ${riskPct.toFixed(1)}% risk or more cash than available`);
+      st.lastTradeDay = day; return;
+    }
+    st.lastCheckMs = Math.floor(now / this.ms) * this.ms - this.ms;
+    st.pos = { symbol: sym, qty, entry, stop, target: cand.target, placedMs: now, filledMs: 0, fillCandleT: null, cashBefore: st.cash, grade: cand.grade, entryFill: 0 };
+    st.state = "PENDING"; st.lastTradeDay = day;
+    this.log(`ORDER ${sym}: buy limit ${qty.toPrecision(4)} @ ${fmt(entry)}, stop ${fmt(stop)}, target ${fmt(cand.target)} (${cand.R.toFixed(2)}R), risk ~${riskPct.toFixed(2)}% of equity. ${cand.why}`);
+  }
+  async monitor(now) {
+    const st = this.st, pos = st.pos;
+    const need = Math.min(1000, Math.ceil((now - st.lastCheckMs) / this.ms) + 3);
+    const all = await this.feed.candles(pos.symbol, this.cfg.monitorTf, need);
+    if (all.length) st.lastPx = all[all.length - 1].c;
+    const cs = all.filter(x => x.t + this.ms <= now && x.t > st.lastCheckMs);
+    for (const c of cs) {
+      const tn = c.t + this.ms;
+      if (st.state === "PENDING") this.checkPending(c, tn);
+      if (st.state === "OPEN") this.checkOpen(c, tn);
+      st.lastCheckMs = c.t;
+      if (st.state === "IDLE") return;
+    }
+    if (!cs.length) { if (st.state === "PENDING") this.checkPending(null, now); else if (st.state === "OPEN") this.checkOpen(null, now); }
+  }
+  checkPending(c, tn) {
+    const st = this.st, pos = st.pos, cf = this.cfg;
+    if (c && c.l <= pos.entry) {
+      const px = Math.min(pos.entry, c.o);
+      st.cash -= pos.qty * px * (1 + cf.fee); st.qty = pos.qty;
+      pos.entryFill = px; pos.filledMs = tn; pos.fillCandleT = c.t; st.state = "OPEN";
+      this.log(`FILLED ${pos.symbol}: bought ${pos.qty.toPrecision(4)} @ ${fmt(px)}`);
+      if (c.l <= pos.stop) this.fillStop(c.o);   // price fell through the stop on the same candle
+      return;
+    }
+    if (c && c.h >= pos.target) this.cancel("price reached the target before the entry filled");
+    else if (tn - pos.placedMs > cf.pendingHours * 3600000) this.cancel("entry not reached in time");
+  }
+  cancel(reason) { this.log(`${this.st.pos.symbol}: entry cancelled (${reason})`); this.st.state = "IDLE"; this.st.pos = null; }
+  checkOpen(c, tn) {
+    const pos = this.st.pos;
+    if (c && c.t !== pos.fillCandleT) {
+      if (c.l <= pos.stop) { this.fillStop(c.o); return; }
+      if (c.h >= pos.target) { this.sell(pos.target, "target"); return; }
+    }
+    if (tn - pos.filledMs > this.cfg.maxHoldHours * 3600000) this.sell(c ? c.c : pos.entryFill, "time limit");
+  }
+  fillStop(open) {
+    const pos = this.st.pos, px = Math.min(pos.stop, open) * (1 - this.cfg.slip);
+    this.st.cash += pos.qty * px * (1 - this.cfg.fee); this.close("stop", px);
+  }
+  sell(ref, reason) {
+    const pos = this.st.pos, px = ref * (1 - this.cfg.slip);
+    this.st.cash += pos.qty * px * (1 - this.cfg.fee); this.close(reason, px);
+  }
+  close(reason, exitPx) {
+    const st = this.st, pos = st.pos, pnl = st.cash - pos.cashBefore;
+    st.equity += pnl; st.qty = 0;
+    if (pnl > 0) st.wins++; else st.losses++;
+    st.trades.push({ t: this.feed.now(), symbol: pos.symbol, entry: pos.entryFill, exit: exitPx, pnl, reason, equity: st.equity, grade: pos.grade });
+    if (st.trades.length > 300) st.trades.shift();
+    this.log(`CLOSED ${pos.symbol} by ${reason}: exit ${fmt(exitPx)}, P&L $${pnl >= 0 ? "+" : ""}${pnl.toFixed(2)}, equity $${st.equity.toFixed(2)}`);
+    st.state = "IDLE"; st.pos = null;
+  }
+}
+
+// fake clock and candles for the in-page simulation and for tests
+class SimFeed {
+  constructor(symbols, warmDays, runDays, seed, vol) {
+    vol = vol || 0.003; this.BASE = 900000; this.FACT = { "15m": 1, "1h": 4, "4h": 16, "1d": 96 };
+    this.start = 1700000000000 - (1700000000000 % 86400000);
+    const n = (warmDays + runDays) * 96; this.idx = warmDays * 96; this.end = n - 1; this.base = {}; this.cache = {};
+    symbols.forEach((s, k) => {
+      const r = rng(seed * 100 + k + 1), g = () => Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
+      let price = 100 * (1 + 0.3 * r()); const out = [];
+      for (let i = 0; i < n; i++) {
+        const o = price, c = o * Math.exp(g() * vol);
+        out.push({ t: this.start + i * this.BASE, o, h: Math.max(o, c) * (1 + Math.abs(g() * vol / 2)), l: Math.min(o, c) * (1 - Math.abs(g() * vol / 2)), c, v: 100 });
+        price = c;
+      }
+      this.base[s] = out;
+    });
+  }
+  static agg(gp) { return { t: gp[0].t, o: gp[0].o, h: Math.max(...gp.map(x => x.h)), l: Math.min(...gp.map(x => x.l)), c: gp[gp.length - 1].c, v: 0 }; }
+  async candles(sym, tf, limit) {
+    const f = this.FACT[tf], b = this.base[sym], key = sym + tf;
+    if (!this.cache[key]) { const a = []; for (let i = 0; i + f <= b.length; i += f) a.push(SimFeed.agg(b.slice(i, i + f))); this.cache[key] = a; }
+    const k = Math.floor((this.idx + 1) / f); let out = this.cache[key].slice(0, k);
+    const rest = b.slice(k * f, this.idx + 1); if (rest.length) out = out.concat([SimFeed.agg(rest)]);
+    return out.slice(-limit);
+  }
+  now() { return this.start + (this.idx + 1) * this.BASE; }
+  advance() { this.idx = Math.min(this.end, this.idx + 1); }
+}
+// ==BOT END==
+
+// ---------- live data ----------
+const BYBIT_IV = { "1m": "1", "5m": "5", "15m": "15", "30m": "30", "1h": "60", "2h": "120", "4h": "240", "6h": "360", "12h": "720", "1d": "D" };
+async function getJSON(url) {
+  const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 12000);
+  try { const r = await fetch(url, { signal: ctrl.signal }); if (!r.ok) throw new Error("HTTP " + r.status); return await r.json(); }
+  finally { clearTimeout(t); }
+}
+async function fetchCandles(symbol, tf, limit) {
+  const k2c = k => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] });
+  const tries = [
+    async () => (await getJSON(`https://data-api.binance.vision/api/v3/klines?symbol=${symbol}&interval=${tf}&limit=${limit}`)).map(k2c),
+    async () => (await getJSON(`https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${tf}&limit=${limit}`)).map(k2c),
+    async () => { const j = await getJSON(`https://api.bybit.com/v5/market/kline?category=spot&symbol=${symbol}&interval=${BYBIT_IV[tf]}&limit=${limit}`);
+      if (!j.result || !j.result.list || !j.result.list.length) throw new Error("no data"); return j.result.list.map(k2c).reverse(); }
+  ];
+  let last;
+  for (const f of tries) { try { const d = await f(); if (d.length) return d; } catch (e) { last = e; } }
+  throw last || new Error("could not load prices");
+}
+const liveFeed = { candles: fetchCandles, now: () => Date.now() };
+
+// ---------- page ----------
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const money = x => (x < 0 ? "-$" : "$") + Math.abs(x).toFixed(2);
+const sgnMoney = x => (x < 0 ? "-$" : "+$") + Math.abs(x).toFixed(2);
+let cfg, st, bot, busy = false, timer = null, wake = null, persistOK = true;
+
+function loadCfg() { try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem("clbot-cfg") || "null") || {}); } catch (e) { return Object.assign({}, DEFAULTS); } }
+function loadState() { try { const j = JSON.parse(localStorage.getItem("clbot-state") || "null"); if (j && typeof j.equity === "number") return Object.assign(newState(cfg), j); } catch (e) {} return newState(cfg); }
+function saveAll() { try { localStorage.setItem("clbot-state", JSON.stringify(st)); localStorage.setItem("clbot-cfg", JSON.stringify(cfg)); } catch (e) { persistOK = false; } }
+function makeBot() { bot = new Bot(cfg, liveFeed, st, { onSave: saveAll }); }
+function istOf(utcH) { const m = (utcH * 60 + 330) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }
+
+function stateText() {
+  const p = st.pos, now = Date.now();
+  if (!st.running) return "Stopped. Tap Start to begin.";
+  if (st.halted) return "Halted: your balance fell below the safety floor, so no new trades will open.";
+  if (st.state === "PENDING") return `Waiting for ${p.symbol} to dip to ${fmt(p.entry)} so the buy order fills.`;
+  if (st.state === "OPEN") return `Holding ${p.symbol}. Selling at the target or the stop, whichever comes first.`;
+  if (st.noNew) return "New trades are paused.";
+  if (dayOf(now) === st.lastTradeDay) return `Done for today. Next scan after ${istOf(cfg.scanHourUtc)} IST tomorrow.`;
+  if (new Date(now).getUTCHours() < cfg.scanHourUtc) return `Waiting until ${istOf(cfg.scanHourUtc)} IST to scan.`;
+  return `Scanning every ${cfg.scanEveryMin} minutes until a setup passes every filter.`;
+}
+function render() {
+  const mtm = st.state === "OPEN" && st.pos && st.lastPx ? st.cash + st.qty * st.lastPx : st.cash;
+  const shown = st.state === "OPEN" ? mtm : st.equity, pl = shown - st.startEquity;
+  $("eq").textContent = money(shown);
+  $("pl").textContent = `${sgnMoney(pl)} since start · W/L ${st.wins}/${st.losses}`;
+  $("pl").className = "pl " + (pl >= 0 ? "pos" : "neg");
+  $("pill").textContent = st.halted ? "HALTED" : st.running ? "RUNNING" : "STOPPED";
+  $("pill").className = "pill " + (st.halted ? "off" : st.running ? "on" : "");
+  $("stateText").textContent = stateText();
+  $("meta").textContent = (st.lastStepMs ? "Last check " + stamp(st.lastStepMs) + " UTC. " : "") + (persistOK ? "" : "Saving is blocked in this browser, so progress is lost when you close the page.");
+  $("startBtn").textContent = st.running ? "Stop" : "Start"; $("startBtn").className = "btn" + (st.running ? " stop" : "");
+  const p = st.pos; $("posCard").hidden = !p;
+  if (p) {
+    const rows = [{ v: p.target, c: "t", tag: "TARGET", d: pct(p.target, p.entry) }, { v: p.entry, c: "entry", tag: "ENTRY", d: st.state === "PENDING" ? "limit, not filled" : "filled " + fmt(p.entryFill) }];
+    if (st.lastPx) rows.push({ v: st.lastPx, c: "now", tag: "NOW", d: pct(st.lastPx, p.entry) });
+    rows.push({ v: p.stop, c: "stop", tag: "STOP", d: pct(p.stop, p.entry) });
+    $("ladder").innerHTML = rows.sort((a, b) => b.v - a.v).map(r => `<li class="${r.c}"><span class="tag">${r.tag}</span><span class="p">${fmt(r.v)}</span><span class="d">${r.d}</span></li>`).join("");
+    $("posMeta").textContent = `${p.symbol}, ${p.qty.toPrecision(4)} coins, about ${money(p.qty * p.entry)}.`;
+  }
+  const L = st.log.slice(-60).reverse();
+  $("log").innerHTML = L.length ? L.map(l => `<li class="${/ORDER|FILLED|CLOSED|HALTED/.test(l) ? "k" : ""}">${esc(l)}</li>`).join("") : `<li>Nothing yet. Tap Start, or Check now.</li>`;
+  const T = st.trades.slice(-15).reverse();
+  $("trades").innerHTML = T.length ? `<tr><th>Closed</th><th>Pair</th><th>Exit</th><th>P&amp;L</th><th>Equity</th></tr>` + T.map(t =>
+    `<tr><td>${stamp(t.t).slice(5)}</td><td>${esc(t.symbol.replace("USDT", ""))}</td><td>${esc(t.reason)}</td><td class="${t.pnl >= 0 ? "pos" : "neg"}">${sgnMoney(t.pnl)}</td><td>${money(t.equity)}</td></tr>`).join("") : "";
+  $("tradesCap").textContent = T.length ? "" : "No closed trades yet. Most days the bot stays out.";
+}
+const pct = (a, b) => { const d = (a - b) / b * 100; return (d >= 0 ? "+" : "") + d.toFixed(2) + "%"; };
+
+async function tick() {
+  if (busy) return; busy = true; $("err").textContent = "";
+  try { await bot.step(); }
+  catch (e) { $("err").textContent = "Could not reach prices. If this page is hosted inside an app, open the downloaded HTML file in Chrome instead."; bot.log("error: " + (e.message || e)); }
+  finally { busy = false; render(); }
+}
+async function getWake() { try { if ("wakeLock" in navigator && document.visibilityState === "visible" && st.running) wake = await navigator.wakeLock.request("screen"); } catch (e) {} }
+function startRun() { st.running = true; saveAll(); clearInterval(timer); timer = setInterval(tick, 60000); getWake(); render(); tick(); }
+function stopRun() { st.running = false; saveAll(); clearInterval(timer); timer = null; try { if (wake) wake.release(); } catch (e) {} wake = null; render(); }
+
+function fillSettings() {
+  $("symbols").value = cfg.symbols.join(", "); ["risk", "capital", "minGrade", "minRR", "minEV", "minFill", "scanHourUtc", "maxHoldHours"].forEach(k => { $(k).value = cfg[k]; });
+  $("noNew").checked = !!st.noNew;
+}
+function readSettings() {
+  const num = (id, d, lo, hi) => { const v = parseFloat($(id).value); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+  const syms = $("symbols").value.split(/[\s,]+/).map(s => s.trim().toUpperCase()).filter(s => /^[A-Z0-9]+USDT$/.test(s)).slice(0, 6);
+  if (syms.length) cfg.symbols = syms;
+  cfg.risk = num("risk", cfg.risk, 0.5, cfg.maxRisk); cfg.capital = num("capital", cfg.capital, 1, 1e7); cfg.minGrade = $("minGrade").value;
+  cfg.minRR = num("minRR", cfg.minRR, 1, 10); cfg.minEV = num("minEV", cfg.minEV, -1, 5); cfg.minFill = num("minFill", cfg.minFill, 0, 1);
+  cfg.scanHourUtc = Math.round(num("scanHourUtc", cfg.scanHourUtc, 0, 23)); cfg.maxHoldHours = num("maxHoldHours", cfg.maxHoldHours, 1, 720);
+  st.noNew = $("noNew").checked;
+}
+
+$("startBtn").addEventListener("click", () => (st.running ? stopRun() : startRun()));
+$("checkBtn").addEventListener("click", tick);
+$("saveBtn").addEventListener("click", () => { readSettings(); makeBot(); saveAll(); fillSettings(); render(); $("saveBtn").textContent = "Saved"; setTimeout(() => { $("saveBtn").textContent = "Save settings"; }, 1500); });
+let rt; $("resetBtn").addEventListener("click", () => {
+  if (!rt) { $("resetBtn").textContent = "Tap again to erase all trades and restart"; rt = setTimeout(() => { rt = null; $("resetBtn").textContent = "Reset paper account"; }, 4000); return; }
+  clearTimeout(rt); rt = null; $("resetBtn").textContent = "Reset paper account";
+  readSettings(); const run = st.running; st = newState(cfg); st.running = run; makeBot(); saveAll(); fillSettings(); render();
+});
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && st.running) { getWake(); tick(); } });
+
+$("simBtn").addEventListener("click", async () => {
+  const btn = $("simBtn"), out = $("simOut"); btn.disabled = true;
+  const sc = Object.assign({}, cfg, { symbols: ["AAAUSDT", "BBBUSDT", "CCCUSDT"], capital: 10 });
+  const feed = new SimFeed(sc.symbols, 100, 45, Math.floor(Math.random() * 1000) + 1), sst = newState(sc);
+  const sb = new Bot(sc, feed, sst, {}); let steps = 0;
+  try {
+    while (feed.idx < feed.end) {
+      await sb.step(); for (let i = 0; i < 4 && feed.idx < feed.end; i++) feed.advance(); steps++;
+      if (steps % 20 === 0) { out.textContent = `Simulating… day ${Math.floor((feed.idx - 9600) / 96)} of 45`; await new Promise(r => setTimeout(r, 0)); }
+    }
+    const n = sst.wins + sst.losses;
+    out.textContent = `45 simulated days: ${n} trade${n === 1 ? "" : "s"}, ${sst.wins} won, ${sst.losses} lost, ${money(sst.equity)} from $10.00. Random prices, so this proves the bot runs, not that it earns.`;
+  } catch (e) { out.textContent = "Simulation failed: " + (e.message || e); }
+  btn.disabled = false;
+});
+
+cfg = loadCfg(); st = loadState(); makeBot(); fillSettings(); render();
+if (st.running) { timer = setInterval(tick, 60000); getWake(); tick(); }
+if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) navigator.serviceWorker.register("sw.js").catch(function () {});
+</script>
+</body>
+</html>
